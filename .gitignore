@@ -1,0 +1,4 @@
+generated/
+weekly-report/runs/
+__pycache__/
+*.pyc

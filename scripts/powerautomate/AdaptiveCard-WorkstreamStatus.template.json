@@ -1,0 +1,78 @@
+{
+  "type": "AdaptiveCard",
+  "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+  "version": "1.4",
+  "body": [
+    {
+      "type": "TextBlock",
+      "text": "Workstream Status – ${workstreamName}",
+      "weight": "Bolder",
+      "size": "Large",
+      "wrap": true
+    },
+    {
+      "type": "TextBlock",
+      "text": "Updates the workstream's own \"Workstream Status\" work item directly. Open Risks/Blockers below are optional to update.",
+      "isSubtle": true,
+      "wrap": true,
+      "spacing": "Small"
+    },
+    {
+      "type": "FactSet",
+      "facts": [
+        { "title": "Reporting week:", "value": "${reportingWeek}" },
+        { "title": "Workstream:", "value": "${workstreamName}" },
+        { "title": "Status item:", "value": "#${workItemId}" }
+      ]
+    },
+    {
+      "type": "Input.ChoiceSet",
+      "id": "rag",
+      "label": "Overall status",
+      "isRequired": true,
+      "errorMessage": "Please select an overall status.",
+      "style": "expanded",
+      "value": "${currentRAG}",
+      "choices": [
+        { "title": "Green – on track", "value": "Green" },
+        { "title": "Amber – risk / attention needed", "value": "Amber" },
+        { "title": "Red – blocked or goal at risk", "value": "Red" }
+      ]
+    },
+    {
+      "type": "Input.Text",
+      "id": "narrative",
+      "label": "Progress / narrative",
+      "isMultiline": true,
+      "isRequired": true,
+      "errorMessage": "Please describe the current progress.",
+      "value": "${currentDescription}"
+    },
+    {
+      "type": "TextBlock",
+      "text": "Open Risks, Blockers & Decisions – update status (optional)",
+      "weight": "Bolder",
+      "separator": true,
+      "spacing": "Large",
+      "wrap": true
+    },
+    {
+      "type": "Container",
+      "items": [@@OPEN_ITEMS@@]
+    }
+  ],
+  "actions": [
+    {
+      "type": "Action.Submit",
+      "title": "Submit status",
+      "style": "positive",
+      "data": {
+        "action": "submitWorkstreamStatus",
+        "workItemId": "${workItemId}",
+        "workstreamName": "${workstreamName}",
+        "areaPath": "${areaPath}",
+        "reportingWeek": "${reportingWeek}"
+      }
+    }
+  ]
+}
