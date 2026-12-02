@@ -39,6 +39,8 @@ if (-not $Quiet) {
   Write-Host "  Status card  : $($cfg.statusReporting.cardDay) $($cfg.statusReporting.cardTime) ($($cfg.statusReporting.flowTimeZone))"
   Write-Host "  Governance   : variant $($cfg.meetings.variant), $($cfg.meetings.governanceMeetingName) $($cfg.meetings.governanceMeetingDay) $($cfg.meetings.governanceMeetingTime)"
   Write-Host "  Weekly report: wiki $($cfg.devops.wikiName) $($cfg.weeklyReport.wikiRoot)"
+  Write-Host "  Availability : $(if ($cfg.availability.enabled) { "enabled, series '$($cfg.availability.series)', page $($cfg.availability.wikiPage)" } else { 'off' })"
+  Write-Host "  Anaqua sync  : $(if ($cfg.anaqua.enabled) { "enabled, type '$($cfg.anaqua.itemType)', $(@($cfg.anaqua.streamMap).Count) stream mapping(s)" } else { 'off' })"
   Write-Host "Written: $out"
 }
 exit 0

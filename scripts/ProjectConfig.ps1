@@ -315,13 +315,63 @@ function Get-ProjectConfig([string]$Path) {
   }
   if (-not ($stateModel['Workstream Status'] | Where-Object { $_.name -eq 'Active' })) { $errors.Add("State model: 'Workstream Status' needs a state 'Active'") }
 
+  # ---- 9. Availability report (optional)
+  $availRegions = 'DE-RP', 'DE-BB', 'US-NJ', 'NONE'
+  $availOn = & $bool 'AvailabilityEnabled' $false
+  $availAccount = & $get 'AvailabilityAccount'
+  if ($availOn) {
+    if (-not $availAccount) { $errors.Add('AvailabilityAccount: value is required when AvailabilityEnabled is Yes') }
+    elseif ($availAccount -notmatch '^[^@\s]+@[^@\s]+\.[^@\s]+$') { $errors.Add("AvailabilityAccount: email address expected (found '$availAccount')") }
+  }
+  $availPage = & $get 'AvailabilityWikiPage' '/Availability'
+  if ($availPage -notmatch '^/[^/]') { $errors.Add("AvailabilityWikiPage: wiki path must start with '/' (found '$availPage')") }
+  $availDefault = & $get 'AvailabilityDefaultRegion' 'NONE'
+  if ($availDefault -notin $availRegions) { $errors.Add("AvailabilityDefaultRegion: one of $($availRegions -join ', ') expected (found '$availDefault')") }
+  $availPeople = foreach ($r in @($raw.Tables['Person'] | Where-Object { $_ -and $_['Person'] })) {
+    if (& $isPlaceholder $r['Person']) { if ($availOn) { $errors.Add("Availability: replace the placeholder row '$($r['Person'])'") }; continue }
+    if ($r['Region'] -notin $availRegions) { $errors.Add("Availability: region of '$($r['Person'])' must be one of $($availRegions -join ', ') (found '$($r['Region'])')"); continue }
+    [ordered]@{ name = $r['Person']; region = $r['Region'] }
+  }
+  foreach ($d in @($availPeople | Group-Object { $_.name.ToLowerInvariant() } | Where-Object Count -gt 1)) { $errors.Add("Availability: duplicate person '$($d.Name)'") }
+  $availability = [ordered]@{
+    enabled        = $availOn
+    account        = $availAccount
+    series         = (& $get 'AvailabilitySeries' $(& $get 'GovernanceMeetingName' 'Core Jour Fixe'))
+    wikiPage       = $availPage
+    months         = (& $int 'AvailabilityMonths' 3 1)
+    defaultRegion  = $availDefault
+    triggerPhrases = @(& $list (& $get 'AvailabilityTriggerPhrases' 'create the availability report; update availability; update absences'))
+    personRegions  = @($availPeople)
+  }
+
+  # ---- 10. Anaqua sync (optional)
+  $anaquaOn = & $bool 'AnaquaSyncEnabled' $false
+  $streamMap = foreach ($r in @($raw.Tables['Anaqua stream'] | Where-Object { $_ -and $_['Anaqua stream'] })) {
+    if (& $isPlaceholder $r['Anaqua stream']) { if ($anaquaOn) { $errors.Add("Anaqua sync: replace the placeholder row '$($r['Anaqua stream'])'") }; continue }
+    $target = [string]$r['Workstream']
+    if ($target -and -not ($workstreams | Where-Object { $_.areaName -eq $target })) { $errors.Add("Anaqua sync: workstream '$target' of stream '$($r['Anaqua stream'])' is not an area name of section 3") }
+    [ordered]@{ stream = $r['Anaqua stream']; workstream = $target }
+  }
+  foreach ($d in @($streamMap | Group-Object { $_.stream.ToLowerInvariant() } | Where-Object Count -gt 1)) { $errors.Add("Anaqua sync: duplicate stream '$($d.Name)'") }
+  $anaqua = [ordered]@{
+    enabled          = $anaquaOn
+    itemType         = (& $get 'AnaquaItemType' 'Anaqua Item')
+    exportFileName   = (& $get 'AnaquaExportFileName' 'Project_Tracker_Export.xml')
+    exportSubPath    = (& $get 'AnaquaExportSubPath' 'Project Tracker daily extract')
+    syncFolderFilter = (& $get 'AnaquaSyncFolderFilter' 'Anaqua*')
+    triggerPhrases   = @(& $list (& $get 'AnaquaTriggerPhrases' 'Anaqua Import; Anaqua Tracker importieren; Project Tracker importieren'))
+    streamMap        = @($streamMap)
+  }
+
   $unknown = @($v.Keys | Where-Object { $_ -notin @(
         'ProjectName', 'ProjectShortName', 'ProjectDescription', 'ProjectUrl', 'DevOpsTenantId', 'ProcessName', 'RootTeamName', 'WikiName', 'HideEpicsAndFeatures', 'InstallPersonasExtension',
         'M365TenantId', 'TeamMode', 'TeamName', 'TeamGroupId', 'TeamDescription', 'TeamOwners', 'TestChannelName', 'CreateChannelTabs', 'AdditionalChannelTabs', 'CreateWorkstreamTags', 'SyncMailGroupsToTeam', 'ExcludedUpnPatterns',
         'AccessRequestRecipients', 'AccessRequestResourceName', 'AccessRequestResourceUrl',
         'StatusCardDay', 'StatusCardTime', 'StatusDeadlineDay', 'StatusDeadlineTime', 'FlowTimeZone', 'TimeZoneLabel', 'StatusCardTimeoutDays', 'AgingAmberDays', 'AgingRedDays', 'EscalationLevels', 'NotifyOnCreateWorkItemTypes', 'PowerPlatformEnvironment', 'FlowNamePrefix',
         'GovernanceVariant', 'GovernanceMeetingName', 'GovernanceMeetingDay', 'GovernanceMeetingTime', 'GovernanceMeetingMinutes', 'SteeringCommitteeName', 'SteeringCommitteeShortName', 'SteeringCommitteeCadence', 'ExecutiveBoardName', 'ProjectSponsor', 'ProjectLead', 'ProjectManager', 'DecisionOwner', 'EscalationBusinessDays',
-        'WikiRoot', 'WikiTestRoot', 'AgendaPageName', 'HandbookRoot', 'PeriodDays', 'StaleDays', 'QueryId', 'ChatLanguage', 'TriggerPhrases') })
+        'WikiRoot', 'WikiTestRoot', 'AgendaPageName', 'HandbookRoot', 'PeriodDays', 'StaleDays', 'QueryId', 'ChatLanguage', 'TriggerPhrases',
+        'AvailabilityEnabled', 'AvailabilityAccount', 'AvailabilitySeries', 'AvailabilityWikiPage', 'AvailabilityMonths', 'AvailabilityDefaultRegion', 'AvailabilityTriggerPhrases',
+        'AnaquaSyncEnabled', 'AnaquaItemType', 'AnaquaExportFileName', 'AnaquaExportSubPath', 'AnaquaSyncFolderFilter', 'AnaquaTriggerPhrases') })
   foreach ($u in $unknown) { $warnings.Add("Unknown parameter '$u' (ignored)") }
 
   $configDir = Split-Path $Path -Parent
@@ -336,6 +386,8 @@ function Get-ProjectConfig([string]$Path) {
     statusReporting = $status
     meetings        = $meetings
     weeklyReport    = $weekly
+    availability    = $availability
+    anaqua          = $anaqua
     stateModel      = $stateModel
     errors          = @($errors)
     warnings        = @($warnings)
@@ -377,6 +429,12 @@ function Get-ConfigTokens($cfg) {
     SteeringCommitteeShortName = $m.steeringCommitteeShortName
     DecisionOwner              = $m.decisionOwner
     RagField                   = $cfg.devops.fields.rag.ref
+    AvailabilityWikiPage       = $cfg.availability.wikiPage
+    AvailabilityWikiTestPage   = "$($cfg.availability.wikiPage)-Test"
+    AvailabilitySeries         = $cfg.availability.series
+    AnaquaItemType             = $cfg.anaqua.itemType
+    AnaquaExportFileName       = $cfg.anaqua.exportFileName
+    AnaquaExportSubPath        = $cfg.anaqua.exportSubPath
   }
 }
 function Expand-ConfigTokens([string]$text, $tokens) {

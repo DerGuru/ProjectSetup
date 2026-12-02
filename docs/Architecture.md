@@ -62,6 +62,8 @@ flowchart TB
 | RAG + narrative per workstream | Work item "Workstream Status" (field `<Prefix> RAG`, Description) | Status card, Status tab |
 | Lightweight tasks | User Story | Workpackages tab |
 | Weekly report | Wiki pages below `WikiRoot` | Weekly report skill |
+| Absences of the meeting invitees (optional) | Wiki page `AvailabilityWikiPage` | Availability report skill (classic Outlook) |
+| Anaqua project tracker items (optional) | Work item type `Anaqua Item` on the Stories boards (`AQ*` fields) | Anaqua import skill (OneDrive-synced XML export) |
 | Dashboards | Native dashboards with "Query Results" widgets | `provision_devops.py` |
 
 ## 4. Weekly rhythm
@@ -90,6 +92,8 @@ flowchart LR
 | 13 | Weekly report runs in Copilot Chat (skill) instead of a scheduled flow with Copilot Studio | No extra environment, DLP exception or license; the chat agent is available to every project member |
 | 14 | Teams tabs are Azure DevOps app tabs | Boards are embedded in Teams; website tabs open an external browser |
 | 15 | Members of workstream mail groups are synced by a flow every 10 minutes | Teams expands a group only once when it is added |
+| 16 | Availability report reads the classic Outlook (COM) and is fully script-built, without an AI part; the page is validated against the data before it is published | Microsoft Graph is not available for scripts here; free/busy needs no mail content. Public holidays are calculated per region (`DE-RP`, `DE-BB`, `US-NJ`) |
+| 17 | Anaqua tracker items become their own work item type `Anaqua Item` (match key `Custom.AQID`, no swimlane); Anaqua is master for its fields only when the item changed in Anaqua; the export is read from the local OneDrive sync | The SharePoint list needs a login that scripts do not have; manual edits in DevOps survive until the next Anaqua change; the type is not a portfolio backlog level (no slot is used) |
 
 ## 6. Pitfalls found while building (keep them in mind)
 
@@ -139,4 +143,6 @@ flowchart LR
 | `scripts/powerautomate/build_flows.py`, `deploy_flows.py`, `AdaptiveCard-WorkstreamStatus.template.json` | Flows |
 | `scripts/docs/render_docs.py`, `templates/` | Documents |
 | `weekly-report/` | Weekly report (scripts, prompts, skill template) |
+| `availability/` | Optional: availability report (scripts, skill template; classic Outlook) |
+| `anaqua-sync/` | Optional: import of the Anaqua project tracker export into work items (script, skill template) |
 | `generated/` | Output of the scripts (not in Git): configuration JSON, IDs, flows, documents |

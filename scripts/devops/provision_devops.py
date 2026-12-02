@@ -25,6 +25,7 @@ Stages (in this order):
   govboards        show the Risks/Blockers/Decisions boards on every team
   noepics          hide Epics/Features on every team (if enabled)
   boardcols        board columns = current states (all teams)
+  anaqua           import type "Anaqua Item" (AQ fields, layout, Stories board mapping); only if AnaquaSyncEnabled = Yes
   agingstyles      card colors amber/red by days since the last state change
   wsitems          one living "Workstream Status" item per workstream
   queries          shared queries per workstream (open risks/blockers/decisions, status, completed stories)
@@ -36,6 +37,8 @@ Usage (from the workspace root):
   python "Setup Project/scripts/devops/provision_devops.py"                 # dry run
   python "Setup Project/scripts/devops/provision_devops.py" --apply         # everything
   python "Setup Project/scripts/devops/provision_devops.py" --apply --queries --dashboards
+The stage anaqua belongs to the default run only when AnaquaSyncEnabled = Yes; with --anaqua it is requested explicitly
+(skipped with a notice while the sync is disabled). The type name is AnaquaItemType.
 Options: --allow-shared-process (continue although the process is used by other projects)
 """
 import json
@@ -50,7 +53,7 @@ from project_config import (load_config, devops_client, q, ok, state_names, gene
 
 STAGES = ["process", "extension", "areas", "teams", "types", "states", "fields", "decisionfields", "ragicon",
           "builtins", "layout", "boards", "iterations", "rootscope", "govboards", "noepics", "boardcols",
-          "agingstyles", "wsitems", "queries", "aggqueries", "dashboards", "wiki"]
+                    "anaqua", "agingstyles", "wsitems", "queries", "aggqueries", "dashboards", "wiki"]
 
 CFG = load_config()
 D = CFG["devops"]
@@ -480,48 +483,52 @@ LAYOUT_PLAN = {
 }
 
 
+def _ensure_layout_group(pid, have, tname, glabel, fields):
+    if tname not in have:
+        say("!", f"{tname}: type missing")
+        return
+    lbase = f"{ORG}/_apis/work/processes/{pid}/workItemTypes/{have[tname]}/layout"
+    st, layout = api("GET", lbase)
+    if st != 200:
+        say("!", f"{tname}: layout ERR {st}")
+        return
+    existing, details, group_id = set(), None, None
+    for p in layout.get("pages", []):
+        if p.get("label") == "Details":
+            details = p
+        for s in p.get("sections", []):
+            for g in s.get("groups", []):
+                for c in g.get("controls", []):
+                    if c.get("id"):
+                        existing.add(c["id"])
+                if p.get("label") == "Details" and g.get("label") == glabel:
+                    group_id = g.get("id")
+    todo = [(r, lbl) for r, lbl in fields if r not in existing]
+    if not todo:
+        say("=", f"{tname}: group '{glabel}' complete")
+        return
+    if not APPLY:
+        say("-", f"{tname}: add {[lbl for _, lbl in todo]} to group '{glabel}'")
+        return
+    if not group_id:
+        st, g = api("POST", f"{lbase}/pages/{details['id']}/sections/{details['sections'][0]['id']}/groups", {"label": glabel, "visible": True})
+        if not ok(st):
+            say("!", f"{tname}: group '{glabel}' " + res(st, g))
+            return
+        group_id = g["id"]
+        time.sleep(1.2)
+    for ref, label in todo:
+        st, r = api("POST", f"{lbase}/groups/{group_id}/controls", {"id": ref, "label": label, "visible": True})
+        say("+" if ok(st) else "!", f"{tname}: {label} " + res(st, r))
+        time.sleep(1.2)
+
+
 def stage_layout(info):
     print("\n=== layout ===")
     pid = info["typeId"]
     have = existing_types(pid)
     for tname, (glabel, fields) in LAYOUT_PLAN.items():
-        if tname not in have:
-            say("!", f"{tname}: type missing")
-            continue
-        lbase = f"{ORG}/_apis/work/processes/{pid}/workItemTypes/{have[tname]}/layout"
-        st, layout = api("GET", lbase)
-        if st != 200:
-            say("!", f"{tname}: layout ERR {st}")
-            continue
-        existing, details, group_id = set(), None, None
-        for p in layout.get("pages", []):
-            if p.get("label") == "Details":
-                details = p
-            for s in p.get("sections", []):
-                for g in s.get("groups", []):
-                    for c in g.get("controls", []):
-                        if c.get("id"):
-                            existing.add(c["id"])
-                    if p.get("label") == "Details" and g.get("label") == glabel:
-                        group_id = g.get("id")
-        todo = [(r, lbl) for r, lbl in fields if r not in existing]
-        if not todo:
-            say("=", f"{tname}: group '{glabel}' complete")
-            continue
-        if not APPLY:
-            say("-", f"{tname}: add {[lbl for _, lbl in todo]} to group '{glabel}'")
-            continue
-        if not group_id:
-            st, g = api("POST", f"{lbase}/pages/{details['id']}/sections/{details['sections'][0]['id']}/groups", {"label": glabel, "visible": True})
-            if not ok(st):
-                say("!", f"{tname}: group '{glabel}' " + res(st, g))
-                continue
-            group_id = g["id"]
-            time.sleep(1.2)
-        for ref, label in todo:
-            st, r = api("POST", f"{lbase}/groups/{group_id}/controls", {"id": ref, "label": label, "visible": True})
-            say("+" if ok(st) else "!", f"{tname}: {label} " + res(st, r))
-            time.sleep(1.2)
+        _ensure_layout_group(pid, have, tname, glabel, fields)
 
 
 # ---------------------------------------------------------------- boards
@@ -693,6 +700,89 @@ def stage_boardcols(info):
             st, r = api("PUT", base, new_cols)
             say("+" if ok(st) else "!", f"{team}/{bname}: +{missing} " + res(st, r))
 
+
+# ---------------------------------------------------------------- stage: anaqua
+# Import type for the Anaqua Project Tracker (optional, CFG["anaqua"]). It sits on the regular Stories board
+# (requirement backlog, uses none of the 5 portfolio slots). The default states of a custom type (New/Active/Closed)
+# equal the visible User Story states, so the board columns map by name. The finer Anaqua status is kept in AQStatus.
+# The AQ fields are organization-wide and independent of the project short name.
+ANAQUA_TYPE = {"color": "b4009e", "icon": "icon_clipboard"}
+ANAQUA_FIELDS = {"AQID": "Custom.AQID", "AQStatus": "Custom.AQStatus", "AQAssignedTo": "Custom.AQAssignedTo",
+                 "AQItemType": "Custom.AQItemType", "AQModified": "Custom.AQModified"}
+ANAQUA_BUILTINS = ["System.Description", "Microsoft.VSTS.Scheduling.DueDate", "Microsoft.VSTS.Common.Priority"]
+ANAQUA_LAYOUT = ("Anaqua", [("Custom.AQID", "AQID"), ("Custom.AQStatus", "AQStatus"), ("Custom.AQAssignedTo", "AQ Assigned To"),
+                            ("Custom.AQItemType", "AQ Item Type"), ("Microsoft.VSTS.Scheduling.DueDate", "Due Date"),
+                            ("Microsoft.VSTS.Common.Priority", "Priority"), ("Custom.AQModified", "AQ Modified")])
+REQUIREMENT_BEHAVIOR = "System.RequirementBacklogBehavior"
+ANAQUA_COLTYPE_STATE = {"incoming": "New", "inProgress": "Active", "outgoing": "Closed"}
+
+
+def stage_anaqua(info):
+    print("\n=== anaqua ===")
+    pid = info["typeId"]
+    tname = CFG["anaqua"]["itemType"]
+    have = existing_types(pid)
+    if tname in have:
+        say("=", f"{tname} ({have[tname]})")
+    elif not APPLY:
+        say("-", f"{tname} missing (fields, layout and Stories board would follow)")
+        return
+    else:
+        st, r = api("POST", f"{ORG}/_apis/work/processes/{pid}/workitemtypes", dict(name=tname, isDisabled=False, **ANAQUA_TYPE))
+        if not ok(st):
+            say("!", f"{tname} " + res(st, r))
+            return
+        say("+", f"{tname} ({r['referenceName']})")
+        time.sleep(2)
+        have = existing_types(pid)
+    wref = have[tname]
+    st, s = api("GET", f"{ORG}/_apis/work/processes/{pid}/workitemtypes/{wref}/states")
+    states = [x["name"] for x in s["value"]] if st == 200 else []
+    say("=", f"states: {states}")
+
+    for fname, ref in ANAQUA_FIELDS.items():
+        exists = _org_field(ref, {"name": fname, "referenceName": ref, "type": "string", "usage": "workItem", "readOnly": False})
+        if exists or APPLY:
+            _attach(pid, have, tname, ref, fname)
+    for ref in ANAQUA_BUILTINS:
+        _attach(pid, have, tname, ref, ref)
+    _ensure_layout_group(pid, have, tname, *ANAQUA_LAYOUT)
+
+    assoc = f"{ORG}/_apis/work/processes/{pid}/workItemTypesBehaviors/{wref}/behaviors"
+    st, c = api("GET", assoc, api_version="7.1-preview.1")
+    if REQUIREMENT_BEHAVIOR in ({x["behavior"]["id"] for x in c["value"]} if st == 200 else set()):
+        say("=", f"{tname} on the Stories board")
+    elif not APPLY:
+        say("-", f"{tname} not yet on the Stories board")
+    else:
+        st, r = api("POST", assoc, {"behavior": {"id": REQUIREMENT_BEHAVIOR}, "isDefault": False}, api_version="7.1-preview.1")
+        say("+" if ok(st) else "!", f"{tname} -> Stories board " + res(st, r))
+        time.sleep(2)
+
+    # The type assignment writes placeholder mappings into every column; align them per team with the User Story
+    # state of the same column (legacy columns without such a state, e.g. "Resolved", follow the column type).
+    for team, tid in get_teams().items():
+        base = f"{PURL}/{tid}/_apis/work/boards/Stories/columns"
+        st, cols = api("GET", base)
+        if st != 200:
+            say("!", f"{team}: Stories columns ERR {st}: {cols}")
+            continue
+        new_cols, changed = [], []
+        for col in cols["value"]:
+            us_state = col["stateMappings"].get("User Story")
+            target = us_state if us_state in states else ANAQUA_COLTYPE_STATE.get(col["columnType"])
+            if col["stateMappings"].get(tname) != target:
+                col = dict(col, stateMappings=dict(col["stateMappings"], **{tname: target}))
+                changed.append(col["name"])
+            new_cols.append(col)
+        if not changed:
+            say("=", f"{team}: Stories columns ok")
+        elif not APPLY:
+            say("-", f"{team}: Stories columns to align: {changed}")
+        else:
+            st, r = api("PUT", base, new_cols)
+            say("+" if ok(st) else "!", f"{team}: Stories columns aligned {changed} " + res(st, r))
+            time.sleep(0.5)
 
 AGING_COLORS = {"red": ("#CC293D", "#FFFFFF"), "amber": ("#FBBC3D", "#3B3A39")}
 
@@ -1027,7 +1117,13 @@ def main():
     print(f"Mode: {'APPLY (writes)' if APPLY else 'DRY RUN (read only)'}\n")
     info = discover()
     chosen = [s for s in STAGES if f"--{s}" in sys.argv]
-    stages = chosen or STAGES
+    stages = chosen or [s for s in STAGES if s != "anaqua" or CFG["anaqua"]["enabled"]]
+    if "anaqua" in stages and not CFG["anaqua"]["enabled"]:
+        print("Notice: stage anaqua skipped, AnaquaSyncEnabled is No in Configuration.md.")
+        stages = [s for s in stages if s != "anaqua"]
+        if not stages:
+            print("\nDone.")
+            return
     ready = process_ready(info)
     if "process" in stages:
         ready = stage_process(info)

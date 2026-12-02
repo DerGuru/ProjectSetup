@@ -1,4 +1,6 @@
 generated/
 weekly-report/runs/
+availability/runs/
+anaqua-sync/runs/
 __pycache__/
 *.pyc

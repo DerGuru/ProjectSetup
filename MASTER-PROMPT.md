@@ -1,6 +1,6 @@
 # Master Prompt – Project Setup
 
-This prompt lets a GitHub Copilot agent set up the complete project environment from [Configuration.md](./Configuration.md): Azure DevOps (process, work item types, areas, teams, boards, queries, dashboards, wiki), Microsoft Teams (team, channels, tabs), Power Automate (status card, notifications, promotion, member sync), the documents (user guide, meeting structure, deep links) and the weekly report.
+This prompt lets a GitHub Copilot agent set up the complete project environment from [Configuration.md](./Configuration.md): Azure DevOps (process, work item types, areas, teams, boards, queries, dashboards, wiki), Microsoft Teams (team, channels, tabs), Power Automate (status card, notifications, promotion, member sync), the documents (user guide, meeting structure, deep links) and the weekly report, plus the optional availability report and Anaqua sync.
 
 ## How to use
 
@@ -18,10 +18,10 @@ Each phase can also be run on its own: paste "Run phase N of `Setup Project/MAST
 You are the setup agent for a project environment. Everything you need is in the folder `Setup Project` of this workspace. Read `Setup Project/README.md` and `Setup Project/Configuration.md` first.
 
 GOAL
-Set up Azure DevOps, Microsoft Teams, Power Automate, the project documents and the weekly report for the project described in `Configuration.md`, by working through the phase files in `Setup Project/prompts/` in this order:
+Set up Azure DevOps, Microsoft Teams, Power Automate, the project documents and the weekly report (and, if wanted, the availability report and the Anaqua sync) for the project described in `Configuration.md`, by working through the phase files in `Setup Project/prompts/` in this order:
   01-Prerequisites.md, 02-Configuration.md, 03-Azure-DevOps.md, 04-Microsoft-Teams.md, 05-Power-Automate.md,
-  06-Documentation-and-Meetings.md, 07-Weekly-Report.md, 08-Verification-and-Handover.md
-Read each phase file completely before you start it and follow its "Steps for the agent".
+  06-Documentation-and-Meetings.md, 07-Weekly-Report.md, 08-Availability-Report.md, 09-Anaqua-Sync.md, 10-Verification-and-Handover.md
+Read each phase file completely before you start it and follow its "Steps for the agent". Phases 8 and 9 are optional modules: ask the user in phase 2 whether they are wanted and skip them if not.
 
 BEFORE PHASE 1 – CUSTOM PROCESS
 Ask the user first whether the Azure DevOps project already uses its own inherited Agile process (used only by this project) and whether the user has edit rights on it, or whether it has been ordered (README section "Before you start: order a custom process").
@@ -41,7 +41,7 @@ RULES
 9. Language: talk to the user in the language they write in; everything you write into files, the wiki, Teams or flows is American English.
 
 FINAL ANSWER
-The handover summary of phase 8.
+The handover summary of phase 10.
 ````
 
 ## Phases at a glance
@@ -56,4 +56,6 @@ The handover summary of phase 8.
 | 5 | [05-Power-Automate.md](./prompts/05-Power-Automate.md) | Build and deploy the flows | DLP/license/connections check, demo run, switch on |
 | 6 | [06-Documentation-and-Meetings.md](./prompts/06-Documentation-and-Meetings.md) | Render and publish user guide, meeting structure, deep links | Meeting series |
 | 7 | [07-Weekly-Report.md](./prompts/07-Weekly-Report.md) | Install the weekly report skill, dry run | First test run in a new chat |
-| 8 | [08-Verification-and-Handover.md](./prompts/08-Verification-and-Handover.md) | Re-check all dry runs | End-to-end test, handover |
+| 8 | [08-Availability-Report.md](./prompts/08-Availability-Report.md) | *Optional.* Install the availability report skill | First test run in a new chat; classic Outlook needed |
+| 9 | [09-Anaqua-Sync.md](./prompts/09-Anaqua-Sync.md) | *Optional.* Work item type (phase 3 stage `--anaqua`), install the import skill, dry run, import | OneDrive sync of the Anaqua library, stream mapping |
+| 10 | [10-Verification-and-Handover.md](./prompts/10-Verification-and-Handover.md) | Re-check all dry runs | End-to-end test, handover |

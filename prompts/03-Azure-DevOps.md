@@ -33,5 +33,6 @@ Script: `Setup Project/scripts/devops/provision_devops.py` (idempotent; dry run 
 | queries / aggqueries | `Shared Queries/<Prefix>/<Workstream>/...`, project-wide lists and "Everything" (input of the weekly report) |
 | dashboards | `<Prefix> Status` per workstream team, `<Prefix> Team Status` on the root team |
 | wiki | project wiki, root pages of the weekly report and the handbook |
+| anaqua | only if `AnaquaSyncEnabled` is `Yes`: work item type `Anaqua Item` (name `AnaquaItemType`) with the fields `AQID`, `AQStatus`, `AQAssignedTo`, `AQItemType`, `AQModified`, form group "Anaqua", assignment to the Stories board with columns New/Active/Closed (used by phase 9) |
 
 Known limits (see `docs/Architecture.md`): at most 5 portfolio backlog levels per process (Epics, Features + the 3 above); a process rule cannot set the state on the web form's create path (therefore the promotion flow in phase 5); board columns are not updated automatically when states are added later (stage `boardcols`).

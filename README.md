@@ -12,6 +12,8 @@ The package was extracted from a running project and generalized; the scripts re
 | **Microsoft Teams** | One team, one **channel per workstream** (+ test channel), **Azure DevOps tabs** in every channel (Workpackages, Risks, Blockers, Decisions, Status), members from the workstream **mail groups**, tag list |
 | **Power Automate** | Weekly **status card** per channel (RAG, narrative, open items → written back to Azure DevOps); **promotion** of new items; **cross-workstream notifications** via Persona tags; optional **member sync** with tags and access request mail |
 | **Status reporting** | **Weekly report** in GitHub Copilot Chat ("create the weekly report"): overview, one page per workstream and a draft **agenda of the governance meeting** in the wiki, with strict validation |
+| **Availability** (optional) | **Availability report** in GitHub Copilot Chat ("create the availability report"): weekly table of the full-day absences of the governance meeting invitees (classic Outlook) with public holidays, published to the wiki |
+| **Anaqua sync** (optional) | **Anaqua import** in GitHub Copilot Chat ("Anaqua Import"): the daily export of the Anaqua project tracker (OneDrive sync) becomes work items of the type `Anaqua Item` on the Stories boards |
 | **Meeting structure** | Governance model (2 variants), delegation matrix, escalation logic and SLA, agenda templates – rendered for the project |
 | **Documents** | User guide for workstream members, meeting structure, deep links, Persona/tag list – rendered and published to the wiki |
 
@@ -41,7 +43,7 @@ Notes:
 1. Make sure the custom process is in place ([Before you start](#before-you-start-order-a-custom-process)).
 2. Copy the folder `Setup Project` into the root of the project's repository and open it in VS Code with GitHub Copilot.
 3. Fill in [Configuration.md](./Configuration.md) (example: [examples/Configuration.example.md](./examples/Configuration.example.md)).
-4. Start a chat in **agent mode** and paste the prompt of [MASTER-PROMPT.md](./MASTER-PROMPT.md). The agent runs the eight phases, shows a dry run before every change and asks for your confirmation.
+4. Start a chat in **agent mode** and paste the prompt of [MASTER-PROMPT.md](./MASTER-PROMPT.md). The agent runs the ten phases, shows a dry run before every change and asks for your confirmation.
 
 Without the agent, run the same commands yourself (from the workspace root):
 
@@ -54,6 +56,8 @@ python "./Setup Project/scripts/powerautomate/build_flows.py"
 python "./Setup Project/scripts/powerautomate/deploy_flows.py"                     # dry run; then --apply [--enable]
 python "./Setup Project/scripts/docs/render_docs.py"                               # --publish to publish to the wiki
 pwsh -NoProfile -File "./Setup Project/weekly-report/Install.ps1"
+pwsh -NoProfile -File "./Setup Project/availability/Install.ps1"                  # optional (AvailabilityEnabled = Yes)
+pwsh -NoProfile -File "./Setup Project/anaqua-sync/Install.ps1"                   # optional (AnaquaSyncEnabled = Yes)
 ```
 
 ## Requirements
@@ -64,7 +68,8 @@ pwsh -NoProfile -File "./Setup Project/weekly-report/Install.ps1"
 | Azure DevOps | An existing project that uses its **own inherited Agile process** (see [above](#before-you-start-order-a-custom-process)); edit rights on that process and permission to create fields (or Project Collection Administrator), Project Administrator rights on the project |
 | Microsoft 365 | Rights to create the team or ownership of the existing team |
 | Power Platform | An environment whose DLP policy allows Teams, Azure DevOps, Office 365 Groups (+ Outlook) together; Power Automate premium license for the flow owner (Azure DevOps connector) |
-| Data protection | The weekly report sends work item data to the AI model behind GitHub Copilot – check that this is allowed for the project |
+| Data protection | The weekly report sends work item data to the AI model behind GitHub Copilot – check that this is allowed for the project. The availability report and the Anaqua import do not send data to an AI model (only counts, names and IDs of the script output are visible to the chat agent) |
+| Optional modules | Availability report: the **classic Outlook** (COM) with the organizer's mailbox. Anaqua sync: the SharePoint library with the daily export **synced with OneDrive**, and edit rights on the process to create the work item type (phase 3, stage `--anaqua`) |
 
 No secrets are stored: every script gets its token from `az account get-access-token` with your own login.
 
@@ -85,7 +90,7 @@ Setup Project/
 ├─ README.md                    this file
 ├─ MASTER-PROMPT.md             master prompt for the Copilot agent
 ├─ Configuration.md             all project parameters
-├─ prompts/                     one prompt per phase (01-08)
+├─ prompts/                     one prompt per phase (01-10)
 ├─ scripts/
 │  ├─ ProjectConfig.ps1         parser + validation of Configuration.md
 │  ├─ Export-Configuration.ps1  validation → generated/project.config.json
@@ -96,6 +101,8 @@ Setup Project/
 │  └─ docs/                     render_docs.py
 ├─ templates/                   user guide, meeting structure and order mail for the custom process
 ├─ weekly-report/               weekly report (scripts, prompts, skill template, README)
+├─ availability/                optional: availability report (scripts, skill template, README)
+├─ anaqua-sync/                 optional: Anaqua project tracker import (script, skill template, README)
 ├─ docs/                        architecture, design decisions, pitfalls, flow details
 ├─ examples/                    filled-in example configuration
 └─ generated/                   output of the scripts (created on first run, not in Git)
@@ -105,8 +112,8 @@ Setup Project/
 
 All scripts are idempotent. Change [Configuration.md](./Configuration.md) and run the affected phase again; the dry runs show the delta.
 
-- **New workstream:** add a row, then run phases 3 (DevOps), 4 (Teams), 5 (flows: rebuild and deploy), 6 (documents) and 7 (`Install.ps1`). Create its Persona and Teams tag by hand.
-- **Other times or names:** change the values, rebuild/deploy the flows, render the documents again, run `weekly-report/Install.ps1` again.
+- **New workstream:** add a row, then run phases 3 (DevOps), 4 (Teams), 5 (flows: rebuild and deploy), 6 (documents) and 7 (`Install.ps1`). Create its Persona and Teams tag by hand. If the Anaqua sync maps a stream to it, add the row to the stream table (section 10) too.
+- **Other times or names:** change the values, rebuild/deploy the flows, render the documents again, run `weekly-report/Install.ps1` (and, if enabled, `availability/Install.ps1` and `anaqua-sync/Install.ps1`) again.
 - **Renaming a workstream** is not automated (area, team, channel, Persona and tag are linked by the name).
 - **Removing** anything (workstreams, flows, fields) is never done by the scripts – do it by hand.
 

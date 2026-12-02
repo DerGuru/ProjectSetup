@@ -157,3 +157,42 @@ Change this table only if you know why: it defines the states of the custom work
 | Workstream Status | New | Proposed | No | No | No | b2b2b2 |
 | Workstream Status | Active | InProgress | Yes | No | No | 007acc |
 | Workstream Status | Closed | Completed | No | No | No | 339933 |
+
+## 9. Optional: availability report
+
+Shows the full-day absences of the invitees of a recurring meeting series in a wiki page (weekly table, public holidays). Needs the **classic Outlook** (COM) on the computer that runs it. Set `AvailabilityEnabled` to `Yes` to use it; details: [availability/README.md](./availability/README.md).
+
+| Parameter | Value | Description |
+|---|---|---|
+| AvailabilityEnabled | No | `Yes` or `No`. `No` = the module is not installed and not checked. |
+| AvailabilityAccount | | **Required if enabled.** Email address of the organizer of the meeting series (owner of the Outlook account). |
+| AvailabilitySeries | | Optional, default `GovernanceMeetingName`. Start of the subject of the recurring meeting series whose invitees are shown. Use a longer text if several series start with the same words. |
+| AvailabilityWikiPage | /Availability | Wiki page that is written (a test run writes `<page>-Test`). |
+| AvailabilityMonths | 3 | Number of months from today that are shown. |
+| AvailabilityDefaultRegion | NONE | Public-holiday region of everybody who is not in the table below. `DE-RP` (Rheinland-Pfalz), `DE-BB` (Brandenburg), `US-NJ` (State of New Jersey) or `NONE` (no holidays). |
+| AvailabilityTriggerPhrases | create the availability report; update availability; update absences | Sentences that start the report in GitHub Copilot Chat. |
+
+People with a region other than the default (display name as in Outlook). Leave the placeholder row if there are none; it is ignored while the module is off.
+
+| Person | Region |
+|---|---|
+| <Display name in Outlook> | NONE |
+
+## 10. Optional: Anaqua sync
+
+Mirrors the daily XML export of a SharePoint list ("Project Tracker" of the Anaqua project team) into Azure DevOps work items of the type `Anaqua Item`. The export is read from the **local OneDrive sync** of the SharePoint library. Set `AnaquaSyncEnabled` to `Yes` to use it; details: [anaqua-sync/README.md](./anaqua-sync/README.md).
+
+| Parameter | Value | Description |
+|---|---|---|
+| AnaquaSyncEnabled | No | `Yes` or `No`. `Yes` also creates the work item type `Anaqua Item` with its fields in phase 3 (`provision_devops.py --anaqua`) and installs the import skill. |
+| AnaquaItemType | Anaqua Item | Optional. Name of the work item type. |
+| AnaquaExportFileName | Project_Tracker_Export.xml | Optional. File name of the daily export in the synced library. |
+| AnaquaExportSubPath | Project Tracker daily extract | Optional. Folder of the export file inside the synced library (relative path, `\` separated). |
+| AnaquaSyncFolderFilter | Anaqua* | Optional. Name pattern of the OneDrive folder in the user profile that contains the synced library (`%USERPROFILE%\<pattern>\<library>\<sub path>`). |
+| AnaquaTriggerPhrases | Anaqua Import; Anaqua Tracker importieren; Project Tracker importieren | Sentences that start the import in GitHub Copilot Chat. |
+
+Mapping of the Anaqua field "Project stream" to a workstream (area name of section 3). A stream with the same name as a workstream maps by itself; an empty workstream = project root. Unmapped streams land in the project root and are reported by the import. Leave the placeholder row if there is no mapping; it is ignored while the module is off.
+
+| Anaqua stream | Workstream |
+|---|---|
+| <Anaqua stream> | <Area name> |

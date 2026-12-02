@@ -6,10 +6,12 @@ Goal: every tool the setup needs is installed and the person running the setup i
 
 | Tool | Needed for | Check |
 |---|---|---|
-| VS Code with GitHub Copilot Chat (agent mode) | master prompt, weekly report | `Chat: Open Customizations` is available |
-| PowerShell 7 (`pwsh`) 7.2+ | configuration parser, weekly report | `pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'` |
+| VS Code with GitHub Copilot Chat (agent mode) | master prompt, weekly report, availability report, Anaqua import | `Chat: Open Customizations` is available |
+| PowerShell 7 (`pwsh`) 7.2+ | configuration parser, weekly report, availability report, Anaqua import | `pwsh -NoProfile -Command '$PSVersionTable.PSVersion.ToString()'` |
 | Azure CLI (`az`) | every token (no PAT, no secret) | `az version` |
-| Python 3.10+ | provisioning scripts (only for the person running the setup; the weekly report does not need it) | `python --version` |
+| Python 3.10+ | provisioning scripts (only for the person running the setup; the weekly report, the availability report and the Anaqua import do not need it) | `python --version` |
+| Classic Outlook (optional) | availability report only (COM interface; the new Outlook has none) | `Test-Path 'Registry::HKEY_CLASSES_ROOT\Outlook.Application'` |
+| OneDrive sync of the Anaqua SharePoint library (optional) | Anaqua import only | the export file exists below `%USERPROFILE%\Anaqua*` |
 
 Windows 11 only contains Windows PowerShell 5.1; PowerShell 7 runs side by side with it.
 

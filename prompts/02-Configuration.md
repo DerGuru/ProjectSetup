@@ -12,7 +12,8 @@ Goal: `Configuration.md` is complete and valid; `generated/project.config.json` 
    - the list of workstreams (area name, display name, lead, lead email, mail group),
    - the Teams team (create a new one or use an existing one, name),
    - day/time of the status card and of the governance meeting, names of the meeting bodies, governance variant (1 or 2; with domains for 2),
-   - whether the mail group sync and the access request mail are wanted.
+   - whether the mail group sync and the access request mail are wanted,
+   - whether the optional modules are wanted: the **availability report** (needs the classic Outlook; section 9) and the **Anaqua sync** (needs the OneDrive-synced Anaqua export; section 10). Only note the decision here (`AvailabilityEnabled`/`AnaquaSyncEnabled`); the details are collected in phases 8 and 9. If the Anaqua sync is wanted, set `AnaquaSyncEnabled` to `Yes` now, so that phase 3 creates the work item type.
    Offer the defaults of the configuration and propose a short name and slugs yourself.
 4. Write the answers into the **Value** column / the table rows of `Configuration.md`. Do not change headings, table headers or parameter names. Remove the placeholder rows (`<Workstream 1>` ...) once real rows exist.
 5. Run the export again until it reports "Configuration is valid". Show its summary to the user.
